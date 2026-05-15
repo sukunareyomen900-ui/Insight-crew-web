@@ -1,0 +1,2658 @@
+```react
+
+import { useState, useEffect, useRef } from "react";
+
+import { motion, useInView, useScroll, useTransform, AnimatePresence } from "framer-motion";
+
+
+
+// ─── Design Tokens ───────────────────────────────────────────────────────────
+
+// Palette: Slate-white base, deep charcoal type, muted navy accent, warm fog
+
+// Typography: DM Serif Display (editorial authority) + DM Sans (clarity)
+
+
+
+const colors = {
+
+  bg: "#F7F6F3",
+
+  bgCard: "#FFFFFF",
+
+  navy: "#1E2D4A",
+
+  navyMid: "#2C3F5E",
+
+  slate: "#3D4E66",
+
+  slateLight: "#8494A9",
+
+  accent: "#3A6BF0",
+
+  accentSoft: "#EEF2FF",
+
+  fog: "#EBE9E4",
+
+  charcoal: "#1A1F2E",
+
+  success: "#2D9B6F",
+
+};
+
+
+
+// ─── Utility ─────────────────────────────────────────────────────────────────
+
+const fadeUp = (delay = 0) => ({
+
+  hidden: { opacity: 0, y: 28 },
+
+  visible: { opacity: 1, y: 0, transition: { duration: 0.72, ease: [0.22, 1, 0.36, 1], delay } },
+
+});
+
+
+
+const fadeIn = (delay = 0) => ({
+
+  hidden: { opacity: 0 },
+
+  visible: { opacity: 1, transition: { duration: 0.6, delay } },
+
+});
+
+
+
+function AnimatedSection({ children, className = "", delay = 0 }) {
+
+  const ref = useRef(null);
+
+  const inView = useInView(ref, { once: true, margin: "-80px" });
+
+  return (
+
+    <motion.div
+
+      ref={ref}
+
+      className={className}
+
+      variants={fadeUp(delay)}
+
+      initial="hidden"
+
+      animate={inView ? "visible" : "hidden"}
+
+    >
+
+      {children}
+
+    </motion.div>
+
+  );
+
+}
+
+
+
+// ─── Fonts (injected via style tag) ──────────────────────────────────────────
+
+const GlobalStyles = () => (
+
+  <style>{`
+
+    @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body { font-family: 'DM Sans', sans-serif; background: ${colors.bg}; color: ${colors.charcoal}; }
+
+    
+
+    .serif { font-family: 'DM Serif Display', serif; }
+
+    .mono  { font-family: 'JetBrains Mono', monospace; }
+
+    
+
+    /* Grain overlay */
+
+    .grain::after {
+
+      content: '';
+
+      position: fixed;
+
+      inset: -200%;
+
+      width: 400%;
+
+      height: 400%;
+
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E");
+
+      opacity: 0.022;
+
+      pointer-events: none;
+
+      z-index: 9999;
+
+    }
+
+    
+
+    /* Scrollbar */
+
+    ::-webkit-scrollbar { width: 6px; }
+
+    ::-webkit-scrollbar-track { background: ${colors.fog}; }
+
+    ::-webkit-scrollbar-thumb { background: ${colors.slateLight}; border-radius: 3px; }
+
+    
+
+    /* Smooth hover underline */
+
+    .hover-line {
+
+      position: relative;
+
+    }
+
+    .hover-line::after {
+
+      content: '';
+
+      position: absolute;
+
+      bottom: -2px;
+
+      left: 0;
+
+      width: 0;
+
+      height: 1px;
+
+      background: ${colors.accent};
+
+      transition: width 0.3s ease;
+
+    }
+
+    .hover-line:hover::after { width: 100%; }
+
+    
+
+    /* Glass card */
+
+    .glass {
+
+      background: rgba(255,255,255,0.7);
+
+      backdrop-filter: blur(16px);
+
+      -webkit-backdrop-filter: blur(16px);
+
+      border: 1px solid rgba(255,255,255,0.9);
+
+    }
+
+    
+
+    /* Insight bar animation */
+
+    @keyframes fillBar {
+
+      from { width: 0%; }
+
+      to   { width: var(--fill); }
+
+    }
+
+    .bar-fill {
+
+      animation: fillBar 1.2s cubic-bezier(0.22,1,0.36,1) forwards;
+
+    }
+
+  `}</style>
+
+);
+
+
+
+// ─── NAV ─────────────────────────────────────────────────────────────────────
+
+function Nav() {
+
+  const [scrolled, setScrolled] = useState(false);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+
+
+
+  useEffect(() => {
+
+    const onScroll = () => setScrolled(window.scrollY > 40);
+
+    window.addEventListener("scroll", onScroll);
+
+    return () => window.removeEventListener("scroll", onScroll);
+
+  }, []);
+
+
+
+  const links = ["Services", "How We Work", "Why Us", "Insights", "Contact"];
+
+
+
+  return (
+
+    <motion.nav
+
+      initial={{ y: -20, opacity: 0 }}
+
+      animate={{ y: 0, opacity: 1 }}
+
+      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+
+      style={{
+
+        position: "fixed",
+
+        top: 0,
+
+        left: 0,
+
+        right: 0,
+
+        zIndex: 100,
+
+        padding: "0 5%",
+
+        height: scrolled ? "64px" : "80px",
+
+        display: "flex",
+
+        alignItems: "center",
+
+        justifyContent: "space-between",
+
+        background: scrolled ? "rgba(247,246,243,0.88)" : "transparent",
+
+        backdropFilter: scrolled ? "blur(20px)" : "none",
+
+        borderBottom: scrolled ? `1px solid ${colors.fog}` : "1px solid transparent",
+
+        transition: "all 0.4s ease",
+
+      }}
+
+    >
+
+      {/* Logo */}
+
+      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+
+        <div style={{
+
+          width: 32, height: 32,
+
+          background: `linear-gradient(135deg, ${colors.navy}, ${colors.accent})`,
+
+          borderRadius: "8px",
+
+          display: "flex", alignItems: "center", justifyContent: "center",
+
+        }}>
+
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+
+            <rect x="2" y="9" width="3" height="5" rx="1" fill="white" opacity="0.6"/>
+
+            <rect x="6.5" y="5" width="3" height="9" rx="1" fill="white" opacity="0.8"/>
+
+            <rect x="11" y="2" width="3" height="12" rx="1" fill="white"/>
+
+          </svg>
+
+        </div>
+
+        <span className="serif" style={{ fontSize: "1.2rem", color: colors.navy, letterSpacing: "-0.02em" }}>
+
+          InsightCrew
+
+        </span>
+
+      </div>
+
+
+
+      {/* Desktop links */}
+
+      <div style={{ display: "flex", gap: "2.5rem", alignItems: "center" }} className="desktop-nav">
+
+        {links.map((l) => (
+
+          <a
+
+            key={l}
+
+            href={`#${l.toLowerCase().replace(/ /g, "-")}`}
+
+            className="hover-line"
+
+            style={{ color: colors.slate, fontSize: "0.875rem", fontWeight: 500, textDecoration: "none", letterSpacing: "0.01em" }}
+
+          >
+
+            {l}
+
+          </a>
+
+        ))}
+
+        <a
+
+          href="#contact"
+
+          style={{
+
+            background: colors.navy,
+
+            color: "#fff",
+
+            padding: "9px 20px",
+
+            borderRadius: "8px",
+
+            fontSize: "0.875rem",
+
+            fontWeight: 500,
+
+            textDecoration: "none",
+
+            transition: "background 0.2s, transform 0.2s",
+
+            letterSpacing: "0.01em",
+
+          }}
+
+          onMouseEnter={e => { e.target.style.background = colors.accent; e.target.style.transform = "translateY(-1px)"; }}
+
+          onMouseLeave={e => { e.target.style.background = colors.navy; e.target.style.transform = "translateY(0)"; }}
+
+        >
+
+          Get a Quote
+
+        </a>
+
+      </div>
+
+
+
+      {/* Mobile menu button */}
+
+      <button
+
+        onClick={() => setMenuOpen(!menuOpen)}
+
+        style={{ display: "none", background: "none", border: "none", cursor: "pointer", padding: 8 }}
+
+        className="mobile-menu-btn"
+
+        aria-label="Menu"
+
+      >
+
+        <div style={{ width: 22, height: 2, background: colors.navy, marginBottom: 5, transition: "all 0.3s", transform: menuOpen ? "rotate(45deg) translate(5px,5px)" : "none" }}/>
+
+        <div style={{ width: 22, height: 2, background: colors.navy, transition: "all 0.3s", opacity: menuOpen ? 0 : 1 }}/>
+
+        <div style={{ width: 22, height: 2, background: colors.navy, marginTop: 5, transition: "all 0.3s", transform: menuOpen ? "rotate(-45deg) translate(5px,-5px)" : "none" }}/>
+
+      </button>
+
+
+
+      <style>{`
+
+        @media (max-width: 768px) {
+
+          .desktop-nav { display: none !important; }
+
+          .mobile-menu-btn { display: block !important; }
+
+        }
+
+      `}</style>
+
+
+
+      {/* Mobile menu */}
+
+      <AnimatePresence>
+
+        {menuOpen && (
+
+          <motion.div
+
+            initial={{ opacity: 0, y: -10 }}
+
+            animate={{ opacity: 1, y: 0 }}
+
+            exit={{ opacity: 0, y: -10 }}
+
+            style={{
+
+              position: "absolute",
+
+              top: "100%",
+
+              left: 0, right: 0,
+
+              background: "rgba(247,246,243,0.97)",
+
+              backdropFilter: "blur(20px)",
+
+              borderBottom: `1px solid ${colors.fog}`,
+
+              padding: "1.5rem 5%",
+
+              display: "flex",
+
+              flexDirection: "column",
+
+              gap: "1.25rem",
+
+            }}
+
+          >
+
+            {links.map((l) => (
+
+              <a
+
+                key={l}
+
+                href={`#${l.toLowerCase().replace(/ /g, "-")}`}
+
+                onClick={() => setMenuOpen(false)}
+
+                style={{ color: colors.slate, fontSize: "1rem", fontWeight: 500, textDecoration: "none" }}
+
+              >
+
+                {l}
+
+              </a>
+
+            ))}
+
+          </motion.div>
+
+        )}
+
+      </AnimatePresence>
+
+    </motion.nav>
+
+  );
+
+}
+
+
+
+// ─── HERO ─────────────────────────────────────────────────────────────────────
+
+function Hero() {
+
+  return (
+
+    <section
+
+      id="hero"
+
+      style={{
+
+        minHeight: "100vh",
+
+        padding: "0 5%",
+
+        display: "flex",
+
+        alignItems: "center",
+
+        position: "relative",
+
+        overflow: "hidden",
+
+        paddingTop: "100px",
+
+        background: `linear-gradient(160deg, ${colors.bg} 55%, #E8EDF7 100%)`,
+
+      }}
+
+    >
+
+      {/* Decorative background grid */}
+
+      <div style={{
+
+        position: "absolute",
+
+        inset: 0,
+
+        backgroundImage: `linear-gradient(${colors.fog} 1px, transparent 1px), linear-gradient(90deg, ${colors.fog} 1px, transparent 1px)`,
+
+        backgroundSize: "60px 60px",
+
+        opacity: 0.5,
+
+        pointerEvents: "none",
+
+      }} />
+
+
+
+      {/* Radial glow */}
+
+      <div style={{
+
+        position: "absolute",
+
+        top: "20%", right: "-10%",
+
+        width: "55vw", height: "55vw",
+
+        background: `radial-gradient(circle, rgba(58,107,240,0.07) 0%, transparent 70%)`,
+
+        pointerEvents: "none",
+
+      }} />
+
+
+
+      <div style={{
+
+        maxWidth: 1200,
+
+        margin: "0 auto",
+
+        width: "100%",
+
+        display: "grid",
+
+        gridTemplateColumns: "1fr 1fr",
+
+        gap: "4rem",
+
+        alignItems: "center",
+
+      }}>
+
+        {/* Left: copy */}
+
+        <div>
+
+          <motion.div
+
+            initial={{ opacity: 0, y: 16 }}
+
+            animate={{ opacity: 1, y: 0 }}
+
+            transition={{ duration: 0.5, delay: 0.1 }}
+
+            style={{
+
+              display: "inline-flex",
+
+              alignItems: "center",
+
+              gap: "8px",
+
+              background: colors.accentSoft,
+
+              border: `1px solid rgba(58,107,240,0.2)`,
+
+              borderRadius: "100px",
+
+              padding: "6px 16px",
+
+              marginBottom: "2rem",
+
+            }}
+
+          >
+
+            <div style={{ width: 6, height: 6, borderRadius: "50%", background: colors.accent }} />
+
+            <span className="mono" style={{ fontSize: "0.72rem", color: colors.accent, fontWeight: 500, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+
+              Field Research · Gandhinagar
+
+            </span>
+
+          </motion.div>
+
+
+
+          <motion.h1
+
+            className="serif"
+
+            initial={{ opacity: 0, y: 24 }}
+
+            animate={{ opacity: 1, y: 0 }}
+
+            transition={{ duration: 0.8, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+
+            style={{
+
+              fontSize: "clamp(2.8rem, 5vw, 4.2rem)",
+
+              lineHeight: 1.08,
+
+              color: colors.navy,
+
+              letterSpacing: "-0.03em",
+
+              marginBottom: "1.5rem",
+
+            }}
+
+          >
+
+            Your customers know the truth.{" "}
+
+            <em style={{ color: colors.accent, fontStyle: "italic" }}>We help you hear it.</em>
+
+          </motion.h1>
+
+
+
+          <motion.p
+
+            initial={{ opacity: 0, y: 20 }}
+
+            animate={{ opacity: 1, y: 0 }}
+
+            transition={{ duration: 0.7, delay: 0.35 }}
+
+            style={{
+
+              fontSize: "1.1rem",
+
+              lineHeight: 1.7,
+
+              color: colors.slate,
+
+              maxWidth: 480,
+
+              marginBottom: "2.5rem",
+
+            }}
+
+          >
+
+            InsightCrew conducts structured offline surveys and customer research for restaurants, cafés, and food businesses in Gandhinagar — turning real customer feedback into decisions that grow your business.
+
+          </motion.p>
+
+
+
+          <motion.div
+
+            initial={{ opacity: 0, y: 16 }}
+
+            animate={{ opacity: 1, y: 0 }}
+
+            transition={{ duration: 0.6, delay: 0.48 }}
+
+            style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}
+
+          >
+
+            <a
+
+              href="#contact"
+
+              style={{
+
+                background: colors.navy,
+
+                color: "#fff",
+
+                padding: "14px 28px",
+
+                borderRadius: "10px",
+
+                fontWeight: 600,
+
+                fontSize: "0.95rem",
+
+                textDecoration: "none",
+
+                display: "inline-flex",
+
+                alignItems: "center",
+
+                gap: "8px",
+
+                transition: "all 0.25s ease",
+
+                letterSpacing: "0.01em",
+
+              }}
+
+              onMouseEnter={e => { e.currentTarget.style.background = colors.accent; e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = "0 8px 24px rgba(58,107,240,0.3)"; }}
+
+              onMouseLeave={e => { e.currentTarget.style.background = colors.navy; e.currentTarget.style.transform = "none"; e.currentTarget.style.boxShadow = "none"; }}
+
+            >
+
+              Start a Research Project
+
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+
+            </a>
+
+            <a
+
+              href="#services"
+
+              style={{
+
+                background: "transparent",
+
+                color: colors.navy,
+
+                padding: "14px 28px",
+
+                borderRadius: "10px",
+
+                fontWeight: 500,
+
+                fontSize: "0.95rem",
+
+                textDecoration: "none",
+
+                border: `1.5px solid ${colors.fog}`,
+
+                transition: "all 0.25s ease",
+
+              }}
+
+              onMouseEnter={e => { e.currentTarget.style.borderColor = colors.slateLight; e.currentTarget.style.background = colors.fog; }}
+
+              onMouseLeave={e => { e.currentTarget.style.borderColor = colors.fog; e.currentTarget.style.background = "transparent"; }}
+
+            >
+
+              See Our Services
+
+            </a>
+
+          </motion.div>
+
+
+
+          {/* Trust micro-badges */}
+
+          <motion.div
+
+            initial={{ opacity: 0 }}
+
+            animate={{ opacity: 1 }}
+
+            transition={{ delay: 0.7 }}
+
+            style={{ display: "flex", gap: "1.5rem", marginTop: "2.5rem", flexWrap: "wrap" }}
+
+          >
+
+            {[
+
+              { icon: "📍", text: "Gandhinagar & Vavol" },
+
+              { icon: "📋", text: "Structured Reports" },
+
+              { icon: "🤝", text: "Direct Field Surveys" },
+
+            ].map((b) => (
+
+              <div key={b.text} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+
+                <span style={{ fontSize: "0.8rem" }}>{b.icon}</span>
+
+                <span style={{ fontSize: "0.78rem", color: colors.slateLight, fontWeight: 500 }}>{b.text}</span>
+
+              </div>
+
+            ))}
+
+          </motion.div>
+
+        </div>
+
+
+
+        {/* Right: mock insight card */}
+
+        <motion.div
+
+          initial={{ opacity: 0, x: 32, scale: 0.97 }}
+
+          animate={{ opacity: 1, x: 0, scale: 1 }}
+
+          transition={{ duration: 0.9, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+
+          style={{ display: "flex", justifyContent: "center" }}
+
+        >
+
+          <HeroInsightCard />
+
+        </motion.div>
+
+      </div>
+
+
+
+      <style>{`
+
+        @media (max-width: 900px) {
+
+          #hero > div { grid-template-columns: 1fr !important; text-align: center; }
+
+          #hero > div > div:first-child > p { margin: 0 auto 2.5rem !important; }
+
+          #hero > div > div:first-child > div { justify-content: center; }
+
+          #hero > div > div:last-child { display: none; }
+
+        }
+
+      `}</style>
+
+    </section>
+
+  );
+
+}
+
+
+
+function HeroInsightCard() {
+
+  const bars = [
+
+    { label: "Food Quality", pct: 87, color: colors.success },
+
+    { label: "Wait Time", pct: 54, color: "#E8825A" },
+
+    { label: "Staff Friendliness", pct: 76, color: colors.accent },
+
+    { label: "Value for Money", pct: 91, color: colors.success },
+
+  ];
+
+  const [animated, setAnimated] = useState(false);
+
+  const ref = useRef(null);
+
+  const inView = useInView(ref, { once: true });
+
+  useEffect(() => { if (inView) setTimeout(() => setAnimated(true), 400); }, [inView]);
+
+
+
+  return (
+
+    <div
+
+      ref={ref}
+
+      style={{
+
+        width: "100%",
+
+        maxWidth: 420,
+
+        background: "#fff",
+
+        borderRadius: "20px",
+
+        boxShadow: "0 24px 60px rgba(30,45,74,0.1), 0 4px 16px rgba(30,45,74,0.06)",
+
+        overflow: "hidden",
+
+        border: `1px solid rgba(235,233,228,0.8)`,
+
+      }}
+
+    >
+
+      {/* Card header */}
+
+      <div style={{ background: `linear-gradient(120deg, ${colors.navy}, ${colors.navyMid})`, padding: "20px 24px" }}>
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+
+          <div>
+
+            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.72rem", fontWeight: 500, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 4 }}>Insight Report</div>
+
+            <div style={{ color: "#fff", fontWeight: 600, fontSize: "0.95rem" }}>Café Customer Survey</div>
+
+            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.78rem", marginTop: 2 }}>48 responses · 3 day field study</div>
+
+          </div>
+
+          <div style={{ background: "rgba(255,255,255,0.12)", borderRadius: 8, padding: "6px 10px" }}>
+
+            <span style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.72rem", fontWeight: 600 }}>SAMPLE</span>
+
+          </div>
+
+        </div>
+
+        <div style={{ marginTop: "1rem", display: "flex", gap: "1.5rem" }}>
+
+          <div>
+
+            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.7rem" }}>Satisfaction Score</div>
+
+            <div className="serif" style={{ color: "#fff", fontSize: "2rem", lineHeight: 1.1 }}>76<span style={{ fontSize: "1rem" }}>%</span></div>
+
+          </div>
+
+          <div>
+
+            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.7rem" }}>Repeat Visit Intent</div>
+
+            <div className="serif" style={{ color: "#fff", fontSize: "2rem", lineHeight: 1.1 }}>68<span style={{ fontSize: "1rem" }}>%</span></div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+
+      {/* Bars */}
+
+      <div style={{ padding: "20px 24px" }}>
+
+        <div style={{ fontSize: "0.72rem", fontWeight: 600, color: colors.slateLight, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "1rem" }}>Category Breakdown</div>
+
+        {bars.map((b, i) => (
+
+          <div key={b.label} style={{ marginBottom: "0.85rem" }}>
+
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+
+              <span style={{ fontSize: "0.8rem", color: colors.slate, fontWeight: 500 }}>{b.label}</span>
+
+              <span className="mono" style={{ fontSize: "0.78rem", color: b.color, fontWeight: 600 }}>{b.pct}%</span>
+
+            </div>
+
+            <div style={{ height: 5, background: colors.fog, borderRadius: 4, overflow: "hidden" }}>
+
+              <motion.div
+
+                initial={{ width: 0 }}
+
+                animate={{ width: animated ? `${b.pct}%` : 0 }}
+
+                transition={{ duration: 1, delay: i * 0.12, ease: [0.22, 1, 0.36, 1] }}
+
+                style={{ height: "100%", background: b.color, borderRadius: 4 }}
+
+              />
+
+            </div>
+
+          </div>
+
+        ))}
+
+      </div>
+
+
+
+      {/* Key finding */}
+
+      <div style={{ margin: "0 24px 20px", background: colors.accentSoft, borderRadius: 10, padding: "12px 14px", border: `1px solid rgba(58,107,240,0.12)` }}>
+
+        <div style={{ fontSize: "0.7rem", color: colors.accent, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 4 }}>Key Finding</div>
+
+        <div style={{ fontSize: "0.82rem", color: colors.navyMid, lineHeight: 1.5 }}>
+
+          Wait time is the top complaint — 38% of surveyed customers mentioned delays above 12 minutes.
+
+        </div>
+
+      </div>
+
+    </div>
+
+  );
+
+}
+
+
+
+// ─── SERVICES ─────────────────────────────────────────────────────────────────
+
+const services = [
+
+  {
+
+    icon: "◎",
+
+    title: "Customer Satisfaction Surveys",
+
+    desc: "Structured questionnaires that measure how satisfied your customers are — covering food, service, ambiance, pricing, and overall experience.",
+
+    tag: "Core Service",
+
+  },
+
+  {
+
+    icon: "⊕",
+
+    title: "Offline Field Surveys",
+
+    desc: "Our team visits your location in person, engaging real customers face-to-face to collect authentic, unfiltered feedback.",
+
+    tag: "Field Execution",
+
+  },
+
+  {
+
+    icon: "⊞",
+
+    title: "Competitor Comparison Research",
+
+    desc: "We survey customers of nearby competitors to understand how your business compares on key decision factors.",
+
+    tag: "Market Intelligence",
+
+  },
+
+  {
+
+    icon: "◈",
+
+    title: "Menu Demand Analysis",
+
+    desc: "Find out which menu items are loved, which are overlooked, and what your customers wish you offered — backed by real survey data.",
+
+    tag: "Product Research",
+
+  },
+
+  {
+
+    icon: "◉",
+
+    title: "Customer Behavior Insights",
+
+    desc: "Understand visit frequency, average spend, order patterns, and what drives repeat visits or drop-offs at your business.",
+
+    tag: "Behavioral Study",
+
+  },
+
+  {
+
+    icon: "⊗",
+
+    title: "Local Market Analysis",
+
+    desc: "A structured overview of customer preferences, spending patterns, and demand signals in your specific locality.",
+
+    tag: "Area Research",
+
+  },
+
+];
+
+
+
+function Services() {
+
+  return (
+
+    <section id="services" style={{ padding: "7rem 5%", background: colors.bg }}>
+
+      <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+
+        <AnimatedSection>
+
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: "4rem" }}>
+
+            <span className="mono" style={{ fontSize: "0.7rem", color: colors.accent, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "1rem" }}>
+
+              What We Do
+
+            </span>
+
+            <h2 className="serif" style={{ fontSize: "clamp(2rem, 4vw, 3rem)", color: colors.navy, letterSpacing: "-0.025em", lineHeight: 1.1, maxWidth: 560 }}>
+
+              Research services built for local food businesses
+
+            </h2>
+
+            <p style={{ color: colors.slate, fontSize: "1rem", lineHeight: 1.7, maxWidth: 500, marginTop: "1rem" }}>
+
+              Every service is delivered through real human interaction — no online forms, no guesswork.
+
+            </p>
+
+          </div>
+
+        </AnimatedSection>
+
+
+
+        <div style={{
+
+          display: "grid",
+
+          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+
+          gap: "1.25rem",
+
+        }}>
+
+          {services.map((s, i) => (
+
+            <AnimatedSection key={s.title} delay={i * 0.07}>
+
+              <ServiceCard {...s} />
+
+            </AnimatedSection>
+
+          ))}
+
+        </div>
+
+      </div>
+
+    </section>
+
+  );
+
+}
+
+
+
+function ServiceCard({ icon, title, desc, tag }) {
+
+  const [hovered, setHovered] = useState(false);
+
+  return (
+
+    <div
+
+      onMouseEnter={() => setHovered(true)}
+
+      onMouseLeave={() => setHovered(false)}
+
+      style={{
+
+        background: hovered ? "#fff" : colors.bgCard,
+
+        border: `1.5px solid ${hovered ? "rgba(58,107,240,0.2)" : colors.fog}`,
+
+        borderRadius: "16px",
+
+        padding: "2rem",
+
+        cursor: "default",
+
+        transition: "all 0.3s ease",
+
+        boxShadow: hovered ? "0 12px 40px rgba(30,45,74,0.08)" : "0 2px 8px rgba(30,45,74,0.04)",
+
+        transform: hovered ? "translateY(-3px)" : "none",
+
+      }}
+
+    >
+
+      <div style={{
+
+        width: 44, height: 44,
+
+        background: hovered ? colors.accentSoft : colors.fog,
+
+        borderRadius: "12px",
+
+        display: "flex", alignItems: "center", justifyContent: "center",
+
+        fontSize: "1.3rem",
+
+        marginBottom: "1.25rem",
+
+        transition: "background 0.3s",
+
+        color: hovered ? colors.accent : colors.slate,
+
+      }}>
+
+        {icon}
+
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.6rem" }}>
+
+        <h3 style={{ fontSize: "1rem", fontWeight: 600, color: colors.navy, lineHeight: 1.3, flex: 1 }}>{title}</h3>
+
+      </div>
+
+      <p style={{ fontSize: "0.875rem", color: colors.slate, lineHeight: 1.65 }}>{desc}</p>
+
+      <div style={{ marginTop: "1.25rem" }}>
+
+        <span style={{
+
+          background: colors.fog,
+
+          color: colors.slateLight,
+
+          fontSize: "0.68rem",
+
+          fontWeight: 600,
+
+          letterSpacing: "0.06em",
+
+          textTransform: "uppercase",
+
+          padding: "4px 10px",
+
+          borderRadius: "100px",
+
+        }}>
+
+          {tag}
+
+        </span>
+
+      </div>
+
+    </div>
+
+  );
+
+}
+
+
+
+// ─── HOW WE WORK ─────────────────────────────────────────────────────────────
+
+const steps = [
+
+  {
+
+    num: "01",
+
+    title: "Discovery Discussion",
+
+    desc: "We sit with you — the business owner — to understand your goals, target customers, pain points, and what specific questions you need answered.",
+
+    icon: "💬",
+
+  },
+
+  {
+
+    num: "02",
+
+    title: "Survey Design",
+
+    desc: "Our team crafts a structured questionnaire tailored to your business type, location, and research objective. No generic templates.",
+
+    icon: "📐",
+
+  },
+
+  {
+
+    num: "03",
+
+    title: "Field Execution",
+
+    desc: "We deploy to your location and nearby areas — speaking directly with real customers, collecting responses in a structured, systematic manner.",
+
+    icon: "🗺️",
+
+  },
+
+  {
+
+    num: "04",
+
+    title: "Data Analysis",
+
+    desc: "Responses are organized, categorized, and analyzed. Patterns are identified. Key findings and business implications are drawn out.",
+
+    icon: "📊",
+
+  },
+
+  {
+
+    num: "05",
+
+    title: "Report Delivery",
+
+    desc: "You receive a clean, structured report with findings, charts, key takeaways, and actionable recommendations — ready to present and act upon.",
+
+    icon: "📁",
+
+  },
+
+];
+
+
+
+function HowWeWork() {
+
+  return (
+
+    <section
+
+      id="how-we-work"
+
+      style={{
+
+        padding: "7rem 5%",
+
+        background: `linear-gradient(170deg, ${colors.navy} 0%, #1A2540 100%)`,
+
+        position: "relative",
+
+        overflow: "hidden",
+
+      }}
+
+    >
+
+      {/* Background decoration */}
+
+      <div style={{
+
+        position: "absolute",
+
+        top: "-30%", right: "-15%",
+
+        width: "60vw", height: "60vw",
+
+        background: "radial-gradient(circle, rgba(58,107,240,0.08) 0%, transparent 70%)",
+
+        pointerEvents: "none",
+
+      }} />
+
+
+
+      <div style={{ maxWidth: 1200, margin: "0 auto", position: "relative", zIndex: 1 }}>
+
+        <AnimatedSection>
+
+          <div style={{ textAlign: "center", marginBottom: "4.5rem" }}>
+
+            <span className="mono" style={{ fontSize: "0.7rem", color: colors.accent, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "1rem", display: "block" }}>
+
+              The Process
+
+            </span>
+
+            <h2 className="serif" style={{ fontSize: "clamp(2rem, 4vw, 3rem)", color: "#fff", letterSpacing: "-0.025em", lineHeight: 1.1, maxWidth: 520, margin: "0 auto" }}>
+
+              How we turn conversations into business clarity
+
+            </h2>
+
+          </div>
+
+        </AnimatedSection>
+
+
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+
+          {steps.map((s, i) => (
+
+            <AnimatedSection key={s.num} delay={i * 0.1}>
+
+              <StepCard {...s} isLast={i === steps.length - 1} />
+
+            </AnimatedSection>
+
+          ))}
+
+        </div>
+
+      </div>
+
+    </section>
+
+  );
+
+}
+
+
+
+function StepCard({ num, title, desc, icon, isLast }) {
+
+  const [hovered, setHovered] = useState(false);
+
+  return (
+
+    <div
+
+      onMouseEnter={() => setHovered(true)}
+
+      onMouseLeave={() => setHovered(false)}
+
+      style={{
+
+        display: "flex",
+
+        alignItems: "flex-start",
+
+        gap: "2rem",
+
+        background: hovered ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.04)",
+
+        border: `1px solid ${hovered ? "rgba(58,107,240,0.3)" : "rgba(255,255,255,0.08)"}`,
+
+        borderRadius: "16px",
+
+        padding: "1.75rem 2rem",
+
+        transition: "all 0.3s ease",
+
+        cursor: "default",
+
+      }}
+
+    >
+
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
+
+        <div style={{
+
+          width: 48, height: 48,
+
+          borderRadius: "12px",
+
+          background: "rgba(58,107,240,0.15)",
+
+          border: "1px solid rgba(58,107,240,0.2)",
+
+          display: "flex", alignItems: "center", justifyContent: "center",
+
+          fontSize: "1.25rem",
+
+        }}>
+
+          {icon}
+
+        </div>
+
+        {!isLast && (
+
+          <div style={{ width: 1, height: 40, background: "rgba(58,107,240,0.2)" }} />
+
+        )}
+
+      </div>
+
+      <div style={{ flex: 1 }}>
+
+        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
+
+          <span className="mono" style={{ fontSize: "0.68rem", color: colors.accent, fontWeight: 600, letterSpacing: "0.1em" }}>{num}</span>
+
+          <h3 style={{ fontSize: "1.05rem", fontWeight: 600, color: "#fff" }}>{title}</h3>
+
+        </div>
+
+        <p style={{ fontSize: "0.875rem", color: "rgba(255,255,255,0.55)", lineHeight: 1.65, maxWidth: 640 }}>{desc}</p>
+
+      </div>
+
+    </div>
+
+  );
+
+}
+
+
+
+// ─── WHY INSIGHTCREW ──────────────────────────────────────────────────────────
+
+const whyPoints = [
+
+  {
+
+    title: "We show up in person",
+
+    desc: "Every survey is conducted face-to-face by our team — not through online links. This means more honest, richer responses from actual customers.",
+
+    icon: "🚶",
+
+  },
+
+  {
+
+    title: "Built for your neighborhood",
+
+    desc: "We understand Gandhinagar's food culture. Our questions are designed with local customer behavior and expectations in mind — not generic industry templates.",
+
+    icon: "📍",
+
+  },
+
+  {
+
+    title: "Structured, readable reports",
+
+    desc: "Our deliverables aren't raw data dumps. You get professionally organized reports with charts, insights, and clear recommendations you can act on.",
+
+    icon: "📋",
+
+  },
+
+  {
+
+    title: "Honest business intelligence",
+
+    desc: "We present findings without bias. If your customers have a complaint, you'll hear it — directly and clearly, so you can address it before it hurts your business.",
+
+    icon: "🎯",
+
+  },
+
+];
+
+
+
+function WhyInsightCrew() {
+
+  return (
+
+    <section id="why-us" style={{ padding: "7rem 5%", background: colors.bg }}>
+
+      <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "5rem", alignItems: "center" }}>
+
+          {/* Left: copy */}
+
+          <AnimatedSection>
+
+            <div>
+
+              <span className="mono" style={{ fontSize: "0.7rem", color: colors.accent, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "1rem", display: "block" }}>
+
+                Why Choose Us
+
+              </span>
+
+              <h2 className="serif" style={{ fontSize: "clamp(1.8rem, 3.5vw, 2.7rem)", color: colors.navy, letterSpacing: "-0.025em", lineHeight: 1.12, marginBottom: "1.25rem" }}>
+
+                Small team. Serious methodology. Real outcomes.
+
+              </h2>
+
+              <p style={{ fontSize: "1rem", color: colors.slate, lineHeight: 1.75, marginBottom: "2rem" }}>
+
+                InsightCrew was started to give local food businesses access to the kind of structured customer intelligence that was previously only available to large brands with big budgets. We believe every restaurant, every tea stall, every café owner deserves to know what their customers actually think.
+
+              </p>
+
+              <a
+
+                href="#contact"
+
+                style={{
+
+                  display: "inline-flex",
+
+                  alignItems: "center",
+
+                  gap: "8px",
+
+                  color: colors.accent,
+
+                  fontWeight: 600,
+
+                  fontSize: "0.9rem",
+
+                  textDecoration: "none",
+
+                  letterSpacing: "0.01em",
+
+                }}
+
+                className="hover-line"
+
+              >
+
+                Let's discuss your business
+
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+
+              </a>
+
+            </div>
+
+          </AnimatedSection>
+
+
+
+          {/* Right: points */}
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+
+            {whyPoints.map((p, i) => (
+
+              <AnimatedSection key={p.title} delay={i * 0.1}>
+
+                <WhyCard {...p} />
+
+              </AnimatedSection>
+
+            ))}
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+
+      <style>{`
+
+        @media (max-width: 900px) {
+
+          #why-us > div > div { grid-template-columns: 1fr !important; gap: 3rem !important; }
+
+        }
+
+      `}</style>
+
+    </section>
+
+  );
+
+}
+
+
+
+function WhyCard({ icon, title, desc }) {
+
+  const [hovered, setHovered] = useState(false);
+
+  return (
+
+    <div
+
+      onMouseEnter={() => setHovered(true)}
+
+      onMouseLeave={() => setHovered(false)}
+
+      style={{
+
+        display: "flex",
+
+        gap: "1.25rem",
+
+        background: hovered ? "#fff" : "transparent",
+
+        border: `1.5px solid ${hovered ? colors.fog : "transparent"}`,
+
+        borderRadius: "14px",
+
+        padding: hovered ? "1.25rem" : "1rem",
+
+        transition: "all 0.3s ease",
+
+        boxShadow: hovered ? "0 8px 24px rgba(30,45,74,0.06)" : "none",
+
+      }}
+
+    >
+
+      <div style={{ fontSize: "1.4rem", flexShrink: 0, marginTop: 2 }}>{icon}</div>
+
+      <div>
+
+        <h4 style={{ fontSize: "0.95rem", fontWeight: 600, color: colors.navy, marginBottom: "0.35rem" }}>{title}</h4>
+
+        <p style={{ fontSize: "0.85rem", color: colors.slate, lineHeight: 1.65 }}>{desc}</p>
+
+      </div>
+
+    </div>
+
+  );
+
+}
+
+
+
+// ─── SAMPLE INSIGHTS ─────────────────────────────────────────────────────────
+
+function SampleInsights() {
+
+  return (
+
+    <section
+
+      id="insights"
+
+      style={{
+
+        padding: "7rem 5%",
+
+        background: `linear-gradient(170deg, #EDEEF5 0%, ${colors.bg} 100%)`,
+
+      }}
+
+    >
+
+      <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+
+        <AnimatedSection>
+
+          <div style={{ textAlign: "center", marginBottom: "4rem" }}>
+
+            <span className="mono" style={{ fontSize: "0.7rem", color: colors.accent, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "1rem", display: "block" }}>
+
+              Sample Insights
+
+            </span>
+
+            <h2 className="serif" style={{ fontSize: "clamp(2rem, 4vw, 3rem)", color: colors.navy, letterSpacing: "-0.025em", lineHeight: 1.1 }}>
+
+              What your report could look like
+
+            </h2>
+
+            <p style={{ color: colors.slate, fontSize: "0.95rem", marginTop: "0.75rem", maxWidth: 480, margin: "0.75rem auto 0" }}>
+
+              The following is a representative preview based on the type of data we collect — not from a real client.
+
+            </p>
+
+          </div>
+
+        </AnimatedSection>
+
+
+
+        <div style={{
+
+          display: "grid",
+
+          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+
+          gap: "1.25rem",
+
+        }}>
+
+          <AnimatedSection delay={0}><SatisfactionCard /></AnimatedSection>
+
+          <AnimatedSection delay={0.1}><WaitTimeCard /></AnimatedSection>
+
+          <AnimatedSection delay={0.2}><RepeatVisitCard /></AnimatedSection>
+
+          <AnimatedSection delay={0.3}><MenuDemandCard /></AnimatedSection>
+
+        </div>
+
+      </div>
+
+    </section>
+
+  );
+
+}
+
+
+
+function SatisfactionCard() {
+
+  const ref = useRef(null);
+
+  const inView = useInView(ref, { once: true });
+
+  return (
+
+    <div ref={ref} style={{ background: "#fff", borderRadius: "16px", padding: "1.75rem", border: `1px solid ${colors.fog}`, boxShadow: "0 2px 12px rgba(30,45,74,0.05)" }}>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.25rem" }}>
+
+        <div>
+
+          <div style={{ fontSize: "0.7rem", color: colors.slateLight, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 4 }}>Overall Satisfaction</div>
+
+          <div className="serif" style={{ fontSize: "2.8rem", color: colors.navy, lineHeight: 1 }}>82<span style={{ fontSize: "1.2rem" }}>%</span></div>
+
+          <div style={{ fontSize: "0.78rem", color: colors.success, fontWeight: 500, marginTop: 4 }}>↑ Above area average</div>
+
+        </div>
+
+        <div style={{ width: 56, height: 56, borderRadius: "50%", background: `conic-gradient(${colors.success} 0deg ${0.82 * 360}deg, ${colors.fog} ${0.82 * 360}deg 360deg)`, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+
+          <div style={{ width: 40, height: 40, borderRadius: "50%", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+
+            <span style={{ fontSize: "0.7rem", fontWeight: 700, color: colors.success }}>82%</span>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <div style={{ fontSize: "0.8rem", color: colors.slate, lineHeight: 1.5, background: colors.fog, borderRadius: 8, padding: "10px 12px" }}>
+
+        4 in 5 customers rated their overall experience as good or excellent.
+
+      </div>
+
+    </div>
+
+  );
+
+}
+
+
+
+function WaitTimeCard() {
+
+  const complaints = [
+
+    { label: "Wait > 12 min", pct: 38 },
+
+    { label: "Cold food served", pct: 22 },
+
+    { label: "Inattentive staff", pct: 17 },
+
+    { label: "Limited menu info", pct: 12 },
+
+  ];
+
+  const ref = useRef(null);
+
+  const inView = useInView(ref, { once: true });
+
+
+
+  return (
+
+    <div ref={ref} style={{ background: "#fff", borderRadius: "16px", padding: "1.75rem", border: `1px solid ${colors.fog}`, boxShadow: "0 2px 12px rgba(30,45,74,0.05)" }}>
+
+      <div style={{ fontSize: "0.7rem", color: colors.slateLight, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "1rem" }}>Top Complaints</div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+
+        {complaints.map((c, i) => (
+
+          <div key={c.label}>
+
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+
+              <span style={{ fontSize: "0.8rem", color: colors.slate }}>{c.label}</span>
+
+              <span className="mono" style={{ fontSize: "0.78rem", color: "#E8825A", fontWeight: 600 }}>{c.pct}%</span>
+
+            </div>
+
+            <div style={{ height: 4, background: colors.fog, borderRadius: 4, overflow: "hidden" }}>
+
+              <motion.div
+
+                initial={{ width: 0 }}
+
+                animate={{ width: inView ? `${c.pct}%` : 0 }}
+
+                transition={{ duration: 1, delay: i * 0.15, ease: [0.22, 1, 0.36, 1] }}
+
+                style={{ height: "100%", background: "#E8825A", borderRadius: 4 }}
+
+              />
+
+            </div>
+
+          </div>
+
+        ))}
+
+      </div>
+
+    </div>
+
+  );
+
+}
+
+
+
+function RepeatVisitCard() {
+
+  const ref = useRef(null);
+
+  const inView = useInView(ref, { once: true });
+
+  const segments = [
+
+    { label: "Weekly visitors", pct: 31, color: colors.accent },
+
+    { label: "Monthly visitors", pct: 44, color: "#82A9F0" },
+
+    { label: "First-time visitors", pct: 25, color: colors.fog },
+
+  ];
+
+
+
+  return (
+
+    <div ref={ref} style={{ background: "#fff", borderRadius: "16px", padding: "1.75rem", border: `1px solid ${colors.fog}`, boxShadow: "0 2px 12px rgba(30,45,74,0.05)" }}>
+
+      <div style={{ fontSize: "0.7rem", color: colors.slateLight, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "1rem" }}>Repeat Customer Rate</div>
+
+      <div className="serif" style={{ fontSize: "2.8rem", color: colors.navy, lineHeight: 1, marginBottom: "0.5rem" }}>75<span style={{ fontSize: "1.2rem" }}>%</span></div>
+
+      <div style={{ fontSize: "0.78rem", color: colors.slate, marginBottom: "1.25rem" }}>of customers have visited before</div>
+
+
+
+      {/* Stacked bar */}
+
+      <div style={{ height: 10, borderRadius: 8, overflow: "hidden", display: "flex", marginBottom: "1rem" }}>
+
+        {segments.map((s, i) => (
+
+          <motion.div
+
+            key={s.label}
+
+            initial={{ width: 0 }}
+
+            animate={{ width: inView ? `${s.pct}%` : 0 }}
+
+            transition={{ duration: 1, delay: i * 0.2, ease: [0.22, 1, 0.36, 1] }}
+
+            style={{ background: s.color, height: "100%" }}
+
+          />
+
+        ))}
+
+      </div>
+
+
+
+      {segments.map((s) => (
+
+        <div key={s.label} style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: 4 }}>
+
+          <div style={{ width: 8, height: 8, borderRadius: 2, background: s.color, flexShrink: 0 }} />
+
+          <span style={{ fontSize: "0.75rem", color: colors.slate }}>{s.label} — {s.pct}%</span>
+
+        </div>
+
+      ))}
+
+    </div>
+
+  );
+
+}
+
+
+
+function MenuDemandCard() {
+
+  const items = [
+
+    { name: "Masala Chai", demand: 94 },
+
+    { name: "Vada Pav", demand: 81 },
+
+    { name: "Sandwich", demand: 68 },
+
+    { name: "Cold Coffee", demand: 57 },
+
+    { name: "Maggi", demand: 49 },
+
+  ];
+
+  const ref = useRef(null);
+
+  const inView = useInView(ref, { once: true });
+
+
+
+  return (
+
+    <div ref={ref} style={{ background: "#fff", borderRadius: "16px", padding: "1.75rem", border: `1px solid ${colors.fog}`, boxShadow: "0 2px 12px rgba(30,45,74,0.05)" }}>
+
+      <div style={{ fontSize: "0.7rem", color: colors.slateLight, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "1rem" }}>Menu Demand Ranking</div>
+
+      {items.map((item, i) => (
+
+        <div key={item.name} style={{ marginBottom: "0.8rem" }}>
+
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+
+            <span style={{ fontSize: "0.82rem", color: colors.navy, fontWeight: i === 0 ? 600 : 400 }}>
+
+              {i === 0 && "⭐ "}{item.name}
+
+            </span>
+
+            <span className="mono" style={{ fontSize: "0.75rem", color: colors.slateLight }}>{item.demand}</span>
+
+          </div>
+
+          <div style={{ height: 5, background: colors.fog, borderRadius: 4, overflow: "hidden" }}>
+
+            <motion.div
+
+              initial={{ width: 0 }}
+
+              animate={{ width: inView ? `${item.demand}%` : 0 }}
+
+              transition={{ duration: 1.1, delay: i * 0.1, ease: [0.22, 1, 0.36, 1] }}
+
+              style={{
+
+                height: "100%",
+
+                background: i === 0
+
+                  ? `linear-gradient(90deg, ${colors.accent}, #82A9F0)`
+
+                  : colors.slateLight,
+
+                borderRadius: 4,
+
+                opacity: i === 0 ? 1 : 0.5,
+
+              }}
+
+            />
+
+          </div>
+
+        </div>
+
+      ))}
+
+    </div>
+
+  );
+
+}
+
+
+
+// ─── CONTACT ─────────────────────────────────────────────────────────────────
+
+function Contact() {
+
+  const [form, setForm] = useState({ name: "", business: "", type: "", message: "" });
+
+  const [submitted, setSubmitted] = useState(false);
+
+
+
+  const handleSubmit = (e) => {
+
+    e.preventDefault();
+
+    setSubmitted(true);
+
+  };
+
+
+
+  return (
+
+    <section id="contact" style={{ padding: "7rem 5%", background: colors.bg }}>
+
+      <div style={{ maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "5rem", alignItems: "flex-start" }}>
+
+        {/* Left */}
+
+        <AnimatedSection>
+
+          <div>
+
+            <span className="mono" style={{ fontSize: "0.7rem", color: colors.accent, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "1rem", display: "block" }}>
+
+              Get in Touch
+
+            </span>
+
+            <h2 className="serif" style={{ fontSize: "clamp(2rem, 3.5vw, 2.8rem)", color: colors.navy, letterSpacing: "-0.025em", lineHeight: 1.1, marginBottom: "1.25rem" }}>
+
+              Let's discuss your research needs
+
+            </h2>
+
+            <p style={{ fontSize: "0.95rem", color: colors.slate, lineHeight: 1.75, marginBottom: "2.5rem" }}>
+
+              Whether you're a new restaurant trying to understand your early customers, or an established café looking to improve — we'd love to learn about your business and propose a survey that actually answers your questions.
+
+            </p>
+
+
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+
+              {[
+
+                { icon: "📞", label: "Phone / WhatsApp", value: "+91 9824398809" },
+
+                { icon: "✉️", label: "Email", value: "hello@insightcrew.in@gmail.com" },
+
+                { icon: "📸", label: "Instagram", value: "@insightcrew.in" },
+
+                { icon: "📍", label: "Based in", value: "Gandhinagar / Vavol, Gujarat" },
+
+              ].map((c) => (
+
+                <div key={c.label} style={{ display: "flex", gap: "1rem", alignItems: "flex-start" }}>
+
+                  <div style={{ fontSize: "1.1rem", marginTop: 1 }}>{c.icon}</div>
+
+                  <div>
+
+                    <div style={{ fontSize: "0.72rem", color: colors.slateLight, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 2 }}>{c.label}</div>
+
+                    <div style={{ fontSize: "0.9rem", color: colors.navy, fontWeight: 500 }}>{c.value}</div>
+
+                  </div>
+
+                </div>
+
+              ))}
+
+            </div>
+
+          </div>
+
+        </AnimatedSection>
+
+
+
+        {/* Right: Form */}
+
+        <AnimatedSection delay={0.15}>
+
+          <div style={{
+
+            background: "#fff",
+
+            borderRadius: "20px",
+
+            padding: "2.5rem",
+
+            border: `1px solid ${colors.fog}`,
+
+            boxShadow: "0 8px 40px rgba(30,45,74,0.07)",
+
+          }}>
+
+            {submitted ? (
+
+              <motion.div
+
+                initial={{ opacity: 0, scale: 0.95 }}
+
+                animate={{ opacity: 1, scale: 1 }}
+
+                style={{ textAlign: "center", padding: "2rem 0" }}
+
+              >
+
+                <div style={{ fontSize: "3rem", marginBottom: "1rem" }}>✅</div>
+
+                <h3 className="serif" style={{ fontSize: "1.6rem", color: colors.navy, marginBottom: "0.75rem" }}>Message received</h3>
+
+                <p style={{ color: colors.slate, fontSize: "0.9rem", lineHeight: 1.6 }}>
+
+                  We'll review your inquiry and get back to you within 24 hours. Looking forward to working with you.
+
+                </p>
+
+              </motion.div>
+
+            ) : (
+
+              <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+
+                  <FormField label="Your Name" type="text" placeholder="Raj Patel" value={form.name} onChange={v => setForm(f => ({ ...f, name: v }))} required />
+
+                  <FormField label="Business Name" type="text" placeholder="Café Ahmedabad" value={form.business} onChange={v => setForm(f => ({ ...f, business: v }))} />
+
+                </div>
+
+                <div>
+
+                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: colors.slate, marginBottom: "0.4rem", letterSpacing: "0.04em" }}>Business Type</label>
+
+                  <select
+
+                    value={form.type}
+
+                    onChange={e => setForm(f => ({ ...f, type: e.target.value }))}
+
+                    style={{
+
+                      width: "100%",
+
+                      padding: "11px 14px",
+
+                      borderRadius: "10px",
+
+                      border: `1.5px solid ${colors.fog}`,
+
+                      background: colors.bg,
+
+                      color: colors.navy,
+
+                      fontSize: "0.875rem",
+
+                      outline: "none",
+
+                      fontFamily: "inherit",
+
+                    }}
+
+                  >
+
+                    <option value="">Select type...</option>
+
+                    <option value="restaurant">Restaurant</option>
+
+                    <option value="cafe">Café / Coffee Shop</option>
+
+                    <option value="tea-stall">Tea Stall / Canteen</option>
+
+                    <option value="hotel">Hotel / Guest House</option>
+
+                    <option value="bakery">Bakery / Sweets</option>
+
+                    <option value="other">Other Food Business</option>
+
+                  </select>
+
+                </div>
+
+                <div>
+
+                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: colors.slate, marginBottom: "0.4rem", letterSpacing: "0.04em" }}>What do you want to learn from your customers?</label>
+
+                  <textarea
+
+                    placeholder="E.g. We want to know why customers don't return after their first visit, and what our competitors are doing better..."
+
+                    value={form.message}
+
+                    onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
+
+                    rows={4}
+
+                    style={{
+
+                      width: "100%",
+
+                      padding: "11px 14px",
+
+                      borderRadius: "10px",
+
+                      border: `1.5px solid ${colors.fog}`,
+
+                      background: colors.bg,
+
+                      color: colors.navy,
+
+                      fontSize: "0.875rem",
+
+                      resize: "vertical",
+
+                      outline: "none",
+
+                      fontFamily: "inherit",
+
+                      lineHeight: 1.6,
+
+                    }}
+
+                  />
+
+                </div>
+
+                <button
+
+                  type="submit"
+
+                  style={{
+
+                    background: colors.navy,
+
+                    color: "#fff",
+
+                    padding: "13px 24px",
+
+                    borderRadius: "10px",
+
+                    fontWeight: 600,
+
+                    fontSize: "0.9rem",
+
+                    border: "none",
+
+                    cursor: "pointer",
+
+                    fontFamily: "inherit",
+
+                    letterSpacing: "0.01em",
+
+                    transition: "all 0.25s",
+
+                    display: "flex",
+
+                    alignItems: "center",
+
+                    justifyContent: "center",
+
+                    gap: "8px",
+
+                  }}
+
+                  onMouseEnter={e => { e.currentTarget.style.background = colors.accent; e.currentTarget.style.boxShadow = "0 8px 24px rgba(58,107,240,0.3)"; }}
+
+                  onMouseLeave={e => { e.currentTarget.style.background = colors.navy; e.currentTarget.style.boxShadow = "none"; }}
+
+                >
+
+                  Send Inquiry
+
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+
+                </button>
+
+              </form>
+
+            )}
+
+          </div>
+
+        </AnimatedSection>
+
+      </div>
+
+
+
+      <style>{`
+
+        @media (max-width: 900px) {
+
+          #contact > div { grid-template-columns: 1fr !important; gap: 2.5rem !important; }
+
+        }
+
+      `}</style>
+
+    </section>
+
+  );
+
+}
+
+
+
+function FormField({ label, type, placeholder, value, onChange, required }) {
+
+  const [focused, setFocused] = useState(false);
+
+  return (
+
+    <div>
+
+      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: colors.slate, marginBottom: "0.4rem", letterSpacing: "0.04em" }}>{label}</label>
+
+      <input
+
+        type={type}
+
+        placeholder={placeholder}
+
+        value={value}
+
+        onChange={e => onChange(e.target.value)}
+
+        required={required}
+
+        onFocus={() => setFocused(true)}
+
+        onBlur={() => setFocused(false)}
+
+        style={{
+
+          width: "100%",
+
+          padding: "11px 14px",
+
+          borderRadius: "10px",
+
+          border: `1.5px solid ${focused ? colors.accent : colors.fog}`,
+
+          background: colors.bg,
+
+          color: colors.navy,
+
+          fontSize: "0.875rem",
+
+          outline: "none",
+
+          fontFamily: "inherit",
+
+          transition: "border-color 0.2s",
+
+        }}
+
+      />
+
+    </div>
+
+  );
+
+}
+
+
+
+// ─── FOOTER ───────────────────────────────────────────────────────────────────
+
+function Footer() {
+
+  return (
+
+    <footer style={{
+
+      background: colors.charcoal,
+
+      padding: "3rem 5% 2.5rem",
+
+      borderTop: `1px solid rgba(255,255,255,0.06)`,
+
+    }}>
+
+      <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "2rem", marginBottom: "2.5rem" }}>
+
+          <div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "0.75rem" }}>
+
+              <div style={{
+
+                width: 30, height: 30,
+
+                background: `linear-gradient(135deg, ${colors.navy}, ${colors.accent})`,
+
+                borderRadius: "8px",
+
+                display: "flex", alignItems: "center", justifyContent: "center",
+
+              }}>
+
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+
+                  <rect x="2" y="9" width="3" height="5" rx="1" fill="white" opacity="0.6"/>
+
+                  <rect x="6.5" y="5" width="3" height="9" rx="1" fill="white" opacity="0.8"/>
+
+                  <rect x="11" y="2" width="3" height="12" rx="1" fill="white"/>
+
+                </svg>
+
+              </div>
+
+              <span className="serif" style={{ fontSize: "1.1rem", color: "#fff", letterSpacing: "-0.02em" }}>InsightCrew</span>
+
+            </div>
+
+            <p style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.4)", maxWidth: 240, lineHeight: 1.65 }}>
+
+              Offline customer research for local food businesses. Based in Gandhinagar, Gujarat.
+
+            </p>
+
+          </div>
+
+
+
+          <div style={{ display: "flex", gap: "4rem", flexWrap: "wrap" }}>
+
+            <div>
+
+              <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.3)", fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "0.75rem" }}>Services</div>
+
+              {["Customer Surveys", "Field Research", "Competitor Analysis", "Menu Research"].map(l => (
+
+                <div key={l} style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.5)", marginBottom: "0.4rem" }}>{l}</div>
+
+              ))}
+
+            </div>
+
+            <div>
+
+              <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.3)", fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "0.75rem" }}>Contact</div>
+
+              {["hello@insightcrew.in", "+91 9824398809", "@insightcrew.in"].map(l => (
+
+                <div key={l} style={{ fontSize: "0.8rem", color: "rgba(255,255,255,0.5)", marginBottom: "0.4rem" }}>{l}</div>
+
+              ))}
+
+            </div>
+
+          </div>
+
+        </div>
+
+
+
+        <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: "1.5rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+
+          <span style={{ fontSize: "0.75rem", color: "rgba(255,255,255,0.25)" }}>
+
+            © 2026 InsightCrew. All rights reserved.
+
+          </span>
+
+          <span style={{ fontSize: "0.75rem", color: "rgba(255,255,255,0.2)" }}>
+
+            Gandhinagar, Gujarat · India
+
+          </span>
+
+        </div>
+
+      </div>
+
+    </footer>
+
+  );
+
+}
+
+
+
+// ─── ROOT APP ─────────────────────────────────────────────────────────────────
+
+export default function App() {
+
+  return (
+
+    <div className="grain" style={{ minHeight: "100vh" }}>
+
+      <GlobalStyles />
+
+      <Nav />
+
+      <Hero />
+
+      <Services />
+
+      <HowWeWork />
+
+      <WhyInsightCrew />
+
+      <SampleInsights />
+
+      <Contact />
+
+      <Footer />
+
+    </div>
+
+  );
+
+}
+
+
+
+```
+
